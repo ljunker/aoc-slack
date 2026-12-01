@@ -12,7 +12,15 @@ from dateutil import tz
 AOC_YEAR = int(os.getenv("AOC_YEAR", dt.datetime.now().year))
 AOC_LEADERBOARD_ID = os.environ["AOC_LEADERBOARD_ID"]
 AOC_SESSION = os.environ["AOC_SESSION"]
-SLACK_WEBHOOK_URL = os.environ["SLACK_WEBHOOK_URL"]
+SLACK_BOT_TOKEN = os.getenv("SLACK_BOT_TOKEN")
+SLACK_CHANNEL_ID = os.getenv("SLACK_CHANNEL_ID")
+SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL")  # legacy fallback
+
+if SLACK_BOT_TOKEN:
+    if not SLACK_CHANNEL_ID:
+        raise SystemExit("SLACK_CHANNEL_ID is required when SLACK_BOT_TOKEN is set.")
+elif not SLACK_WEBHOOK_URL:
+    raise SystemExit("Set SLACK_BOT_TOKEN + SLACK_CHANNEL_ID (or legacy SLACK_WEBHOOK_URL).")
 TIMEZONE = os.getenv("TZ", "Europe/Berlin")
 
 STATE_FILE = Path(os.getenv("STATE_FILE", "/data/aoc_state.json"))
@@ -24,7 +32,7 @@ AOC_URL = f"https://adventofcode.com/{AOC_YEAR}/leaderboard/private/view/{AOC_LE
 def fetch_leaderboard():
     headers = {
         "Cookie": f"session={AOC_SESSION}",
-        "User-Agent": "aoc-slack-webhook-bot"
+        "User-Agent": "aoc-slack-bot"
     }
     resp = requests.get(AOC_URL, headers=headers, timeout=10)
     resp.raise_for_status()
@@ -65,16 +73,30 @@ def save_star_set(star_set):
         json.dump(as_list, f, indent=2)
 
 
-# === Slack webhook helper ===
+# === Slack helper ===
+
+SLACK_API_URL = "https://slack.com/api/chat.postMessage"
+
 
 def slack_post(text):
-    payload = {"text": text}
     try:
-        resp = requests.post(SLACK_WEBHOOK_URL, json=payload, timeout=10)
-        if not resp.ok:
-            print(f"Slack webhook error: {resp.status_code} {resp.text}")
+        if SLACK_BOT_TOKEN:
+            resp = requests.post(
+                SLACK_API_URL,
+                headers={"Authorization": f"Bearer {SLACK_BOT_TOKEN}"},
+                json={"channel": SLACK_CHANNEL_ID, "text": text},
+                timeout=10,
+            )
+            # Slack returns HTTP 200 even on errors; check the "ok" field.
+            data = resp.json() if resp.ok else {}
+            if not data.get("ok"):
+                print(f"Slack API error: {resp.status_code} {data.get('error', resp.text)}")
+        else:
+            resp = requests.post(SLACK_WEBHOOK_URL, json={"text": text}, timeout=10)
+            if not resp.ok:
+                print(f"Slack webhook error: {resp.status_code} {resp.text}")
     except Exception as e:
-        print(f"Slack webhook exception: {e}")
+        print(f"Slack exception: {e}")
 
 
 # === Jobs ===

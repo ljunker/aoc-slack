@@ -7,7 +7,8 @@ services:
       AOC_YEAR: "<year>"
       AOC_LEADERBOARD_ID: "<leaderboard id>"
       AOC_SESSION: "<session token>"
-      SLACK_WEBHOOK_URL: "<webhook url for the channel>"
+      SLACK_BOT_TOKEN: "<xoxb-... bot token>"
+      SLACK_CHANNEL_ID: "<channel id, e.g. C0123456789>"
       STATE_FILE: "/data/aoc_state.json"
       TZ: "Europe/Berlin"
     volumes:
